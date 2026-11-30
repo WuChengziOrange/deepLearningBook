@@ -89,6 +89,70 @@ class affine:
         dx = dout @ self.w.T
         return dx
 
+class batch_normalization:
+    def __init__(self, gamma, beta, momentum = 0.9, running_mean = None, running_var = None):
+        self.gamma = gamma
+        self.beta = beta
+        self.momentum = momentum
+        self.eps = 10e-7
+        # Conv层的情况下为4维，全连接层的情况下为2维
+        self.input_shape = None
+
+        # 测试时使用的平均值和方差
+        self.running_mean = running_mean
+        self.running_var = running_var
+
+        # backward时使用的中间数据
+        self.batch_size = None
+        self.xc = None
+        self.std = None
+        self.dgamma = None
+        self.dbeta = None
+
+    def forward(self, input: NDArray, train_flg = True):
+        self.input_shape = input.shape
+        if input.ndim != 2:
+            N, C, H, W = input.shape
+            input = input.reshape(N, -1)
+
+        if self.running_mean is None or self.running_var is None:
+            N, D = input.shape
+            self.running_mean = np.zeros(D)
+            self.running_var = np.ones(D)
+
+        self.input = input
+        if train_flg:
+            # mean over batch axis
+            mean = input.mean(axis=0)
+            var = input.var(axis = 0)
+            std = (var + self.eps) ** 0.5
+            self.running_mean = self.running_mean * self.momentum + mean * (1 - self.momentum)
+            self.running_var = self.running_var * self.momentum + var * (1 - self.momentum)
+        else:
+            mean = self.running_mean
+            var = self.running_var
+            std = (var + self.eps) ** 0.5
+        self.std = std
+        self.mean = mean
+        self.input_hat = (input - mean) / std
+        out = self.gamma * self.input_hat + self.beta
+        return out.reshape(*self.input_shape)
+
+    def backward(self, dout: NDArray):
+        origin_shape = dout.shape
+        if dout.ndim != 2:
+            N, C, H, W = dout.shape
+            dout = dout.reshape(N, -1)
+        self.dbeta = dout.sum(axis = 0)
+        self.dgamma = (dout * self.input_hat).sum(axis = 0)
+        self.dinput_hat = self.gamma * dout
+
+        part1 = (self.dinput_hat - self.dinput_hat.mean(axis = 0)) / self.std
+        part2 = (self.dinput_hat * self.input_hat).mean(axis = 0) * self.input_hat / self.std
+        dx =  part1 - part2
+        return dx.reshape(*origin_shape)
+
+
 
 def draw_pic(pic: NDArray, title: str):
     vmin, vmax = pic.min(), pic.max()
