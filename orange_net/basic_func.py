@@ -73,6 +73,7 @@ class affine:
         self.w, self.b = w, b
 
     def forward(self, input: NDArray):
+        self.input_shape = input.shape
         if input.ndim == 1:
             # if don't have batch dim
             input = input.reshape(1, -1)
@@ -87,7 +88,11 @@ class affine:
         # 后层在最初计算反向传播的时候，已经除以 batchsize 了，所以这里直接加就可以了
         self.db = dout.sum(axis=0)
         dx = dout @ self.w.T
-        return dx
+        return dx.reshape(*self.input_shape)
+
+    @property
+    def dW(self):
+        return self.dw
 
 class batch_normalization:
     def __init__(self, gamma, beta, momentum = 0.9, running_mean = None, running_var = None):
@@ -177,8 +182,8 @@ class Convolution:
         col = im2col(x, FH, FW, self.stride, self.pad)
         col_W = self.W.reshape(FN, -1).T
 
-        out = np.dot(col, col_W) + self.b
-        # out = col @ col_W + self.b
+        # out = np.dot(col, col_W) + self.b
+        out = col @ col_W + self.b
         out = out.reshape(N, out_h, out_w, -1).transpose(0, 3, 1, 2)
 
         self.x = x
@@ -192,12 +197,12 @@ class Convolution:
         dout = dout.transpose(0,2,3,1).reshape(-1, FN)
 
         self.db = np.sum(dout, axis=0)
-        self.dW = np.dot(self.col.T, dout)
-        # self.dW = self.col.T @ dout
+        # self.dW = np.dot(self.col.T, dout)
+        self.dW = self.col.T @ dout
         self.dW = self.dW.transpose(1, 0).reshape(FN, C, FH, FW)
 
-        dcol = np.dot(dout, self.col_W.T)
-        # dcol = dout @ self.col_W.T
+        # dcol = np.dot(dout, self.col_W.T)
+        dcol = dout @ self.col_W.T
         dx = col2im(dcol, self.x.shape, FH, FW, self.stride, self.pad)
 
         return dx

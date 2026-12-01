@@ -16,8 +16,8 @@ from common.trainer import Trainer
 (x_train, t_train), (x_test, t_test) = load_mnist(flatten=False)
 
 # 处理花费时间较长的情况下减少数据
-#x_train, t_train = x_train[:5000], t_train[:5000]
-#x_test, t_test = x_test[:1000], t_test[:1000]
+x_train, t_train = x_train[:5000], t_train[:5000]
+x_test, t_test = x_test[:1000], t_test[:1000]
 
 max_epochs = 20
 
@@ -45,3 +45,5 @@ plt.ylabel("accuracy")
 plt.ylim(0, 1.0)
 plt.legend(loc='lower right')
 plt.show()
+
+# %%
