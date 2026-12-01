@@ -152,7 +152,106 @@ class batch_normalization:
         dx =  part1 - part2
         return dx.reshape(*origin_shape)
 
+def im_to_col(input_data:NDArray, filter_h, filter_w, stride=1, pad=0):
+    """
 
+    Parameters
+    ----------
+    input_data : 由(数据量, 通道, 高, 长)的4维数组构成的输入数据
+    filter_h : 滤波器的高
+    filter_w : 滤波器的长
+    stride : 步幅
+    pad : 填充
+
+    Returns
+    -------
+    col : 2维数组
+    """
+    N, C, H, W = input_data.shape
+    out_h = (H + 2 * pad - filter_h) // stride + 1
+    out_w = (W + 2 * pad - filter_w) // stride + 1
+
+    img = np.pad(input_data, [(0,0), (0,0), (pad, pad), (pad, pad)], 'constant')
+
+    res = np.zeros((N, out_h * out_w, filter_h * filter_w * C))
+    for y in range(out_h):
+        for x in range(out_w):
+            iy, ix = y * stride, x * stride
+            cube = img[:, :, iy : iy + filter_h, ix : ix + filter_w]
+            res[:, y * out_w + x, :] = cube.reshape(N, -1)
+
+    col = res.reshape(-1, filter_h * filter_w * C)
+
+    return col
+
+def im2col(input_data, filter_h, filter_w, stride=1, pad=0):
+    """
+
+    Parameters
+    ----------
+    input_data : 由(数据量, 通道, 高, 长)的4维数组构成的输入数据
+    filter_h : 滤波器的高
+    filter_w : 滤波器的长
+    stride : 步幅
+    pad : 填充
+
+    Returns
+    -------
+    col : 2维数组
+    """
+    N, C, H, W = input_data.shape
+    out_h = (H + 2*pad - filter_h)//stride + 1
+    out_w = (W + 2*pad - filter_w)//stride + 1
+
+    img = np.pad(input_data, [(0,0), (0,0), (pad, pad), (pad, pad)], 'constant')
+    col = np.zeros((N, C, filter_h, filter_w, out_h, out_w))
+
+    for y in range(filter_h):
+        y_max = y + stride * out_h
+        for x in range(filter_w):
+            x_max = x + stride * out_w
+            col[:, :, y, x, :, :] = img[:, :, y : y_max : stride, x : x_max : stride]
+
+    col = col.transpose(0, 4, 5, 1, 2, 3).reshape(N*out_h*out_w, -1)
+    return col
+
+def benchmark(func, data, fh, fw, stride, pad, repeat=20):
+    import time
+    """
+    repeat: 循环执行多少次
+    返回：平均单次耗时（秒）
+    """
+    # 预热一次，避免初次numpy分配内存的干扰
+    _ = func(data, fh, fw, stride, pad)
+
+    t0 = time.perf_counter()
+    for _ in range(repeat):
+        _ = func(data, fh, fw, stride, pad)
+    t1 = time.perf_counter()
+
+    avg = (t1 - t0) / repeat
+    return avg
+
+def compare_im2col():
+    # 构造测试数据，N,C,H,W，你可以调大 H/W 看差距
+    N, C, H, W = 8, 3, 32, 32
+    x = np.random.randn(N, C, H, W)
+    fh, fw = 3, 3
+    stride = 1
+    pad = 0
+    repeat = 30
+
+    t_book = benchmark(im2col, x, fh, fw, stride, pad, repeat=repeat)
+    t_my = benchmark(im_to_col, x, fh, fw, stride, pad, repeat=repeat)
+
+    print(f"my im_to_col   avg time: {t_my:.6f} s")
+    print(f"book im2col    avg time: {t_book:.6f} s")
+    print(f"speed ratio(my / book): {t_my / t_book:.2f}")
+
+    # 顺带校验结果是否一致（非常重要！保证不是算错了只是快）
+    c1 = im_to_col(x, fh, fw, stride, pad)
+    c2 = im2col(x, fh, fw, stride, pad)
+    print(f"output all close? {np.allclose(c1, c2)}")
 
 def draw_pic(pic: NDArray, title: str):
     vmin, vmax = pic.min(), pic.max()
@@ -185,3 +284,4 @@ if __name__ == "__main__":
     loss_list = [0.1 * i for i in range(10)]
     loss_list.reverse()
     plot_loss_curve(loss_list)
+    compare_im2col()

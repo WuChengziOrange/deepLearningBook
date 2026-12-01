@@ -81,13 +81,13 @@ thanks to the chain rule, we can continue calculate:
 $$
 \frac{\partial \Var(X)}{\partial x_i} =
 \frac
-	{
-  		\partial
-  		\frac{1}{m}
-      	\sum_{k=1}^m
-      	(x_k - \mu)^2
-	}
-	{\partial x_i}
+   {
+       \partial
+          \frac{1}{m}
+          \sum_{k=1}^m
+          (x_k - \mu)^2
+    }
+    {\partial x_i}
 $$
 
 now we need to case analysis:
@@ -101,13 +101,13 @@ $$
   =\frac{1}{m}\frac{\partial (x_i - \mu)^2}{\partial (x_i-\mu)}
   \frac{\partial (x_i-\mu)}{\partial x_i}
   =\frac{2(x_i-\mu)}{m}[\frac{\partial x_i}{\partial x_i} - \frac{\partial \mu}{\partial x_i}]
-  	, & i=k \\
+      , & i=k \\
 
   \frac{1}{m} \frac{\partial \sum_{k=1}^m(x_k - \mu)^2}{\partial x_i}
   =\frac{1}{m}\sum_{k=1}^m \frac{\partial (x_k-\mu)^2}{\partial (x_k-\mu)}
   \frac{\partial (x_k-\mu)}{\partial x_i}
   = \frac{1}{m} \sum_{k=1}^m 2(x_k-\mu)(\frac{\partial x_k}{\partial x_i} - \frac{\partial \mu}{\partial x_i})
-  	, & i\neq k \\
+      , & i\neq k \\
 \end{cases} \\
 &= \frac{1}{m} \sum_{k=1}^m 2(x_k-\mu)(\delta_{ki} - \frac{\partial \mu}{\partial x_i}) \tag{brief form}
 \end{align*}
@@ -208,7 +208,5 @@ $$
   &=\frac{l_i - \bar l}{\sigma} - \frac{\hat x_i}{\sigma} \overline{l_k \hat x_k} \tag{overline denotes the batch mean}
 \end{align*}
 $$
-
-
 
 here is the bottom
