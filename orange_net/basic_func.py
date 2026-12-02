@@ -302,7 +302,7 @@ class affine(layer):
     def parameter_init(self):
         input_dim, output_dim = self.filter_profile
         scale = np.sqrt(2.0 / input_dim)  # He initialization
-        self.w = np.random.randn(input_dim, output_dim).astype(np.float32) * scale
+        self.w = (np.random.randn(input_dim, output_dim) * scale).astype(np.float32)
         self.b = np.zeros(output_dim, dtype=np.float32)
         self.params={self.prefix+"w": self.w, self.prefix+"b": self.b}
 
@@ -442,7 +442,7 @@ class Convolution(layer):
     def parameter_init(self):
         fn, c, fh, fw, self.stride, self.pad = self.filter_profile
         scale = np.sqrt(2.0 / (c * fh * fw))  # He initialization
-        self.W = np.random.randn(fn, c, fh, fw).astype(np.float32) * scale
+        self.W = (np.random.randn(fn, c, fh, fw) * scale).astype(np.float32)
         self.b = np.zeros(fn, dtype=np.float32)
 
         self.params={self.prefix+"W": self.W, self.prefix+"b": self.b}
