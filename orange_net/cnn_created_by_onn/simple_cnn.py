@@ -29,8 +29,8 @@ class my_simple_cnn(Network):
 (x_train, t_train), (x_test, t_test) = load_mnist(flatten=False)
 
 # 处理花费时间较长的情况下减少数据
-x_train, t_train = x_train[:5000], t_train[:5000]
-x_test, t_test = x_test[:1000], t_test[:1000]
+# x_train, t_train = x_train[:5000], t_train[:5000]
+# x_test, t_test = x_test[:1000], t_test[:1000]
 
 max_epochs = 20
 
@@ -48,14 +48,25 @@ trainer = Trainer(
 )
 params_file = "my_simple_cnn_params.pkl"
 
+if __name__ == "__main__":
+    try:
+        network.load_params(params_file)
+        network.params_size()
+        trainer.test()
+    except FileNotFoundError:
+        print(f"Parameters file {params_file} not found.")
+        trainer.train()
+        network.save_params(params_file)
+        print(f"Parameters saved to {params_file}")
+        network.params_size()
 # %%
 trainer.train()
 # 保存训练好的参数
 network.save_params(params_file)
 print(f"Parameters saved to {params_file}")
-network.parms_size()
+network.params_size()
 
 # %% load parameters
 network.load_params(params_file)
-network.parms_size()
+network.params_size()
 # %%

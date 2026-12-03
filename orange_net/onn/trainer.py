@@ -89,6 +89,12 @@ class Trainer:
             print("test acc:" + str(test_acc))
             self.draw_graph()
 
+    def test(self):
+        test_acc = self.network.accuracy(self.x_test, self.t_test)
+        if self.verbose:
+            print("=============== Test Accuracy ===============")
+            print("test acc:" + str(test_acc))
+
     def draw_graph(self):
         x = np.arange(self.max_iter // self.iter_per_epoch)
         plt.plot(x, self.train_acc_list, marker="o", label="train", markevery=2)

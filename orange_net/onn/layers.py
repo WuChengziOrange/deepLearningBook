@@ -15,7 +15,7 @@ class Network:
         self.layers = []
         self.last_layer = softmax_with_loss()
 
-    def predict(self, x):
+    def predict(self, x) -> NDArray:
         x = np.asarray(x, dtype=self.dtype)
         for layer in self.layers:
             x = layer.forward(x)
@@ -87,7 +87,7 @@ class Network:
                 {key: np.asarray(value, dtype=self.dtype) for key, value in val.items()}
             )
 
-    def parms_size(self):
+    def params_size(self):
         nbypes = 0
         rows = []
         for layer_idx, layer in enumerate(self.layers):

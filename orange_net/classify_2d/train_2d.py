@@ -5,7 +5,9 @@ import matplotlib.pyplot as plt
 
 from network_2d import network_2d
 from dataset_2d import get_dataset
-from basic_func import plot_loss_curve
+
+# from basic_func import plot_loss_curve
+from onn.trainer import Trainer
 
 # set seed
 # np.random.seed(1)
@@ -15,52 +17,9 @@ from basic_func import plot_loss_curve
 )
 
 network = network_2d(input_size=2, hidden_size=3, output_size=2)
-# %% training
+trainer = Trainer(network, x_train, t_train, x_test, t_test, epochs=60)
 print("training...")
-total_epoch = 60
-
-train_size = x_train.shape[0]
-batch_size = 100
-learning_rate = 0.1
-
-train_loss_list = []
-train_acc_list = []
-test_acc_list = []
-
-iter_per_epoch = max(train_size // batch_size, 1)
-iters_num = iter_per_epoch * total_epoch
-
-
-print(f"{'epoch/total':<15} {'tran_acc':<15} {'test_acc':<15}")
-for i in range(iters_num):
-    batch_mask = np.random.choice(train_size, batch_size)
-    x_batch = x_train[batch_mask]
-    t_batch = t_train[batch_mask]
-
-    # 梯度
-    # grad = network.numerical_gradient(x_batch, t_batch)
-    grad = network.gradient(x_batch, t_batch)
-
-    # 更新
-    for key in ("W1", "b1", "W2", "b2"):
-        network.params[key] -= learning_rate * grad[key]
-
-    loss = network.loss(x_batch, t_batch)
-    train_loss_list.append(loss)
-
-    if i % iter_per_epoch == 0:
-        train_acc = network.accuracy(x_train, t_train)
-        test_acc = network.accuracy(x_test, t_test)
-        train_acc_list.append(train_acc)
-        test_acc_list.append(test_acc)
-        print(
-            f"{str(i//iter_per_epoch)+'/'+str(total_epoch):<15} {train_acc:<15.4f} {test_acc:<15.4f}"
-        )
-
-plot_loss_curve(train_loss_list)
-trained_parm = {k: v.copy() for k, v in network.params.items()}
-for key in ("W1", "b1", "W2", "b2"):
-    network.params[key].round(decimals=1, out=network.params[key])
+trainer.train()
 
 # %% test
 err_idx = []
@@ -83,17 +42,19 @@ W1 = np.array([[2.1, 0.4, -2.4], [-1.7, 2.6, -1.0]])
 b1 = np.array([-0.3, -0.3, -0.2])
 W2 = np.array([[-1.9, 1.9], [-1.9, 1.9], [-1.8, 1.8]])
 b2 = np.array([1.7, -1.7])
-parm_list = [W1,b1,W2,b2]
-for v,k in zip(parm_list,network.params.keys()):
-    v[:] = network.params[k]
 
-W1 /= 3
 
-def forward(x):
-    z1 = x @ W1 + b1
-    h = np.maximum(z1, 0)
-    z2 = h @ W2 + b2
-    return z2, h
+def forward(x, use_network=True):
+    if use_network:
+        origin_shape = x.shape
+        x = x.reshape(-1, 2)
+        res = network.predict(x)
+        return res.reshape(*origin_shape)
+    else:
+        z1 = x @ W1 + b1
+        h = np.maximum(z1, 0)
+        z2 = h @ W2 + b2
+        return z2
 
 
 # 生成网格
@@ -101,7 +62,8 @@ x1 = np.linspace(-3, 3, 100)
 x2 = np.linspace(-3, 3, 100)
 X1, X2 = np.meshgrid(x1, x2)
 grid = np.stack([X1, X2], axis=-1)
-z, h = forward(grid)
+z = forward(grid / 3, use_network=True)
+# z = forward(grid / 3, use_network=False)
 # 看z0-z1，也就是S
 S = z[..., 0] - z[..., 1]
 
@@ -139,6 +101,3 @@ plt.xlabel("x1")
 plt.ylabel("x2")
 plt.title("Decision boundary (piecewise linear)")
 plt.show()
-
-# %% update parms
-network.modify_parms(W1=W1 * 3, b1=b1, W2=W2, b2=b2)

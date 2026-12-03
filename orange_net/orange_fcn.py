@@ -1,67 +1,43 @@
 # %%
 import numpy as np
 from collections import OrderedDict
-from basic_func import *
+from onn.layers import *
+from onn.optimizer import *
+from onn.trainer import Trainer
+from dataset.mnist import load_mnist
 
-import matplotlib.pyplot as plt
+
+# 读入数据
+(x_train, t_train), (x_test, t_test) = load_mnist(normalize=True, one_hot_label=True)
 
 
-class orange_fcn:
+class orange_fcn(Network):
     def __init__(self, input_size, hidden_size, output_size, weight_init_std=0.01):
-        # 初始化权重
-        self.params = {}
-        self.params["W1"] = weight_init_std * np.random.randn(input_size, hidden_size)
-        self.params["b1"] = np.zeros(hidden_size)
-        self.params["W2"] = weight_init_std * np.random.randn(hidden_size, output_size)
-        self.params["b2"] = np.zeros(output_size)
+        super().__init__()
+        self.layers = [affine(hidden_size, 1), relu(), affine(output_size, 2)]
+        for layer in self.layers:
+            layer.set_optimizer(Adam(lr=0.001))
 
-        # 生成层
-        self.layers = OrderedDict()
-        self.layers["Affine1"] = affine(self.params["W1"], self.params["b1"])
-        self.layers["Relu1"] = relu()
-        self.layers["Affine2"] = affine(self.params["W2"], self.params["b2"])
 
-        self.lastLayer = softmax_with_loss()
-
-    def predict(self, x):
-        for layer in self.layers.values():
-            x = layer.forward(x)
-
-        return x
-
-    # x:输入数据, t:监督数据
-    def loss(self, x, t):
-        y = self.predict(x)
-        return self.lastLayer.forward(y, t)
-
-    def accuracy(self, x, t):
-        y = self.predict(x)
-        y = np.argmax(y, axis=1)
-        if t.ndim != 1:
-            t = np.argmax(t, axis=1)
-
-        accuracy = np.sum(y == t) / float(x.shape[0])
-        return accuracy
-
-    def gradient(self, x, t):
-        # forward
-        self.loss(x, t)
-
-        # backward
-        dout = self.lastLayer.backward()
-
-        layers = list(self.layers.values())
-        layers.reverse()
-        for layer in layers:
-            dout = layer.backward(dout)
-
-        # 设定
-        grads = {}
-        grads["W1"], grads["b1"] = self.layers["Affine1"].dw, self.layers["Affine1"].db
-        grads["W2"], grads["b2"] = self.layers["Affine2"].dw, self.layers["Affine2"].db
-
-        return grads
+network = orange_fcn(784, 50, 10)
+params_name = "orange_fcn_model.pkl"
+tranner = Trainer(network, x_train, t_train, x_test, t_test)
 
 
 if __name__ == "__main__":
-    pass
+    params_exist = False
+    try:
+        with open(params_name, "rb") as f:
+            params_exist = True
+    except FileNotFoundError:
+        params_exist = False
+
+    if not params_exist:
+        tranner.train()
+        network.save_params(params_name)
+        print("Model saved as", params_name)
+        network.params_size()
+    else:
+        network.load_params(params_name)
+        network.params_size()
+        tranner.test()
