@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deep-learning-book"
+version = "0.1.0"
+description = "鱼书学习仓库：把 book_src 与 orange_net 作为可导入包"
+requires-python = ">=3.8"
+
+# 等价于 C 工程的 include path 配置：
+#   dataset -> book_src/dataset
+#   onn     -> orange_net/onn
+# 换机器后在项目根目录执行一次 pip install -e . 即可，
+# 之后任何目录下都能直接 import dataset / onn。
+[tool.setuptools]
+package-dir = { dataset = "book_src/dataset", onn = "orange_net/onn" }
+packages = ["dataset", "onn"]
+
+# Zed 的 basedpyright 与 VSCode 的 Pylance 都会读取这里的配置
+[tool.pyright]
+typeCheckingMode = "standard"
+extraPaths = ["book_src", "orange_net"]

@@ -1,7 +1,10 @@
 # %%
+from __future__ import annotations
+
+import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray
-import matplotlib.pyplot as plt
+
 
 def softmax(x: NDArray):
     if x.ndim == 2:
@@ -25,7 +28,8 @@ def cross_entropy_error(y: NDArray, t: NDArray):
     batch_size = y.shape[0]
     return -np.sum(np.log(y[np.arange(batch_size), t] + 1e-7)) / batch_size
 
-class softmax_with_loss():
+
+class softmax_with_loss:
     def __init__(self):
         self.out = np.empty(0, dtype=np.float32)
 
@@ -46,14 +50,14 @@ class softmax_with_loss():
             dx[np.arange(batch_size), self.label] -= 1
         return dx / batch_size
 
-def im_to_col(input_data:NDArray, filter_h, filter_w, stride=1, pad=0):
+
+def im_to_col(input_data: NDArray, filter_h, filter_w, stride=1, pad=0):
     # this is my implement, it's more understandable
-    img = np.pad(input_data, [(0,0), (0,0), (pad, pad), (pad, pad)], 'constant')
+    img = np.pad(input_data, [(0, 0), (0, 0), (pad, pad), (pad, pad)], "constant")
 
     N, C, H, W = input_data.shape
     out_h = (H + 2 * pad - filter_h) // stride + 1
     out_w = (W + 2 * pad - filter_w) // stride + 1
-
 
     res = np.zeros((N, out_h * out_w, filter_h * filter_w * C))
     for y in range(out_h):
@@ -66,7 +70,8 @@ def im_to_col(input_data:NDArray, filter_h, filter_w, stride=1, pad=0):
 
     return col
 
-def im2col(input_data, filter_h, filter_w, stride=1, pad=0)->NDArray:
+
+def im2col(input_data, filter_h, filter_w, stride=1, pad=0) -> NDArray:
     """
 
     Parameters
@@ -82,20 +87,21 @@ def im2col(input_data, filter_h, filter_w, stride=1, pad=0)->NDArray:
     col : 2维数组
     """
     N, C, H, W = input_data.shape
-    out_h = (H + 2*pad - filter_h)//stride + 1
-    out_w = (W + 2*pad - filter_w)//stride + 1
+    out_h = (H + 2 * pad - filter_h) // stride + 1
+    out_w = (W + 2 * pad - filter_w) // stride + 1
 
-    img = np.pad(input_data, [(0,0), (0,0), (pad, pad), (pad, pad)], 'constant')
+    img = np.pad(input_data, [(0, 0), (0, 0), (pad, pad), (pad, pad)], "constant")
     col = np.zeros((N, C, filter_h, filter_w, out_h, out_w))
 
     for y in range(filter_h):
         y_max = y + stride * out_h
         for x in range(filter_w):
             x_max = x + stride * out_w
-            col[:, :, y, x, :, :] = img[:, :, y : y_max : stride, x : x_max : stride]
+            col[:, :, y, x, :, :] = img[:, :, y:y_max:stride, x:x_max:stride]
 
-    col = col.transpose(0, 4, 5, 1, 2, 3).reshape(N*out_h*out_w, -1)
+    col = col.transpose(0, 4, 5, 1, 2, 3).reshape(N * out_h * out_w, -1)
     return col
+
 
 def col2im(col, input_shape, filter_h, filter_w, stride=1, pad=0):
     """
@@ -114,21 +120,25 @@ def col2im(col, input_shape, filter_h, filter_w, stride=1, pad=0):
 
     """
     N, C, H, W = input_shape
-    out_h = (H + 2*pad - filter_h)//stride + 1
-    out_w = (W + 2*pad - filter_w)//stride + 1
-    col = col.reshape(N, out_h, out_w, C, filter_h, filter_w).transpose(0, 3, 4, 5, 1, 2)
+    out_h = (H + 2 * pad - filter_h) // stride + 1
+    out_w = (W + 2 * pad - filter_w) // stride + 1
+    col = col.reshape(N, out_h, out_w, C, filter_h, filter_w).transpose(
+        0, 3, 4, 5, 1, 2
+    )
 
-    img = np.zeros((N, C, H + 2*pad + stride - 1, W + 2*pad + stride - 1))
+    img = np.zeros((N, C, H + 2 * pad + stride - 1, W + 2 * pad + stride - 1))
     for y in range(filter_h):
-        y_max = y + stride*out_h
+        y_max = y + stride * out_h
         for x in range(filter_w):
-            x_max = x + stride*out_w
+            x_max = x + stride * out_w
             img[:, :, y:y_max:stride, x:x_max:stride] += col[:, :, y, x, :, :]
 
-    return img[:, :, pad:H + pad, pad:W + pad]
+    return img[:, :, pad : H + pad, pad : W + pad]
+
 
 def benchmark(func, data, fh, fw, stride, pad, repeat=20):
     import time
+
     """
     repeat: 循环执行多少次
     返回：平均单次耗时（秒）
@@ -143,6 +153,7 @@ def benchmark(func, data, fh, fw, stride, pad, repeat=20):
 
     avg = (t1 - t0) / repeat
     return avg
+
 
 def compare_im2col():
     # 构造测试数据，N,C,H,W，你可以调大 H/W 看差距
@@ -164,6 +175,7 @@ def compare_im2col():
     c1 = im_to_col(x, fh, fw, stride, pad)
     c2 = im2col(x, fh, fw, stride, pad)
     print(f"output all close? {np.allclose(c1, c2)}")
+
 
 def draw_pic(pic: NDArray, title: str):
     vmin, vmax = pic.min(), pic.max()

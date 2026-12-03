@@ -1,15 +1,24 @@
 # %%
+import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray
-import matplotlib.pyplot as plt
 
 
 class Trainer:
-    """进行神经网络的训练的类
-    """
-    def __init__(self, network, x_train:NDArray, t_train:NDArray, x_test:NDArray, t_test:NDArray,
-                 epochs=20, mini_batch_size=100,
-                 evaluate_sample_num_per_epoch=None, verbose=True):
+    """进行神经网络的训练的类"""
+
+    def __init__(
+        self,
+        network,
+        x_train: NDArray,
+        t_train: NDArray,
+        x_test: NDArray,
+        t_test: NDArray,
+        epochs=20,
+        mini_batch_size=100,
+        evaluate_sample_num_per_epoch=None,
+        verbose=True,
+    ):
         self.network = network
         self.verbose = verbose
         self.x_train = x_train
@@ -37,7 +46,8 @@ class Trainer:
 
         loss = self.network.gradient_backward(x_batch, t_batch)
         self.train_loss_list.append(loss)
-        if self.verbose: print("train loss:" + str(loss))
+        if self.verbose:
+            print("train loss:" + str(loss))
 
         if self.current_iter % self.iter_per_epoch == 0:
             self.current_epoch += 1
@@ -54,7 +64,16 @@ class Trainer:
             self.train_acc_list.append(train_acc)
             self.test_acc_list.append(test_acc)
 
-            if self.verbose: print("=== epoch:" + str(self.current_epoch) + ", train acc:" + str(train_acc) + ", test acc:" + str(test_acc) + " ===")
+            if self.verbose:
+                print(
+                    "=== epoch:"
+                    + str(self.current_epoch)
+                    + ", train acc:"
+                    + str(train_acc)
+                    + ", test acc:"
+                    + str(test_acc)
+                    + " ==="
+                )
         self.current_iter += 1
 
     def train(self):
@@ -69,14 +88,13 @@ class Trainer:
             self.draw_graph()
 
     def draw_graph(self):
-        markers = {'train': 'o', 'test': 's'}
         x = np.arange(self.max_iter // self.iter_per_epoch)
-        plt.plot(x, self.train_acc_list, marker='o', label='train', markevery=2)
-        plt.plot(x, self.test_acc_list, marker='s', label='test', markevery=2)
+        plt.plot(x, self.train_acc_list, marker="o", label="train", markevery=2)
+        plt.plot(x, self.test_acc_list, marker="s", label="test", markevery=2)
         plt.xlabel("epochs")
         plt.ylabel("accuracy")
         plt.ylim(0, 1.0)
-        plt.legend(loc='lower right')
+        plt.legend(loc="lower right")
         plt.show()
 
 

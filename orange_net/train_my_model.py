@@ -1,11 +1,5 @@
 # coding: utf-8
 # %%
-import sys, os
-
-# 获取当前这个py文件所在目录
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# 拼接 book_src 的绝对路径
-sys.path.append(os.path.join(BASE_DIR, "..", "book_src"))
 import numpy as np
 from orange_fcn import orange_fcn
 from dataset.mnist import load_mnist

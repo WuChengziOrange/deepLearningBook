@@ -1,6 +1,5 @@
 # coding: utf-8
 # %% define models
-import sys, os
 import pickle
 import numpy as np
 from collections import OrderedDict
@@ -28,12 +27,6 @@ class my_simple_cnn(network):
 
 # %%
 if __name__ == "__main__":
-    import sys, os
-
-    # 获取当前这个py文件所在目录
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    # 拼接 book_src 的绝对路径
-    sys.path.append(os.path.join(BASE_DIR, "..", "book_src"))
     import numpy as np
     from dataset.mnist import load_mnist
 
