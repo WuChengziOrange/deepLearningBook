@@ -1,12 +1,8 @@
-# coding: utf-8
 # %%
-import numpy as np
 import matplotlib.pyplot as plt
-
-from network_2d import network_2d
+import numpy as np
 from dataset_2d import get_dataset
-
-# from basic_func import plot_loss_curve
+from network_2d import network_2d
 from onn.trainer import Trainer
 
 # set seed

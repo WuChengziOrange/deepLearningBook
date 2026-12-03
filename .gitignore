@@ -2,5 +2,6 @@ __pycache__/
 *.pkl
 *.DS_Store
 */settings.json
+!.vscode/settings.json
 *.egg-info/
 .workbuddy

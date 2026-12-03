@@ -1,0 +1,20 @@
+{
+    "python-envs.defaultEnvManager": "ms-python.python:conda",
+    "python-envs.defaultPackageManager": "ms-python.python:conda",
+    // 核心：不要对交互式窗口/notebook cell启用black
+    "notebook.formatOnSave.enabled": false,
+    "[interactive]": {
+        "editor.formatOnSave": false
+    },
+    "black-formatter.importStrategy": "useBundled",
+    // 保存 Python 文件时执行 Ruff 的 Organize Imports，自动修复 I001 导入排序
+    "[python]": {
+        "editor.codeActionsOnSave": {
+            "source.organizeImports.ruff": "explicit"
+        }
+    },
+    // 用扩展自带的 Ruff（0.17.6），避免环境里旧版 Ruff 处理 Interactive-1.interactive 时报错
+    "ruff.importStrategy": "useBundled",
+    // 关闭交互式窗口内自动格式化
+    "editor.formatOnSaveMode": "file"
+}
