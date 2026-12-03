@@ -10,11 +10,11 @@ from .util import *
 
 class Network:
     def __init__(self):
-        self.layers = OrderedDict()
+        self.layers = []
         self.last_layer = softmax_with_loss()
 
     def predict(self, x):
-        for layer in self.layers.values():
+        for layer in self.layers:
             x = layer.forward(x)
         return x
 
@@ -59,17 +59,18 @@ class Network:
         dout = 1
         dout = self.last_layer.backward()
 
-        layers = list(self.layers.values())
+        layers = list(self.layers)
         layers.reverse()
+
         for layer in layers:
             dout = layer.backward(dout)
             layer.update()
         return loss
 
     def save_params(self, file_name="params.pkl"):
-        params = OrderedDict()
-        for name, layer in self.layers.items():
-            params[name] = layer.params
+        params = []
+        for layer in self.layers:
+            params.append(layer.params)
 
         with open(file_name, "wb") as f:
             pickle.dump(params, f)
@@ -78,16 +79,16 @@ class Network:
         with open(file_name, "rb") as f:
             params = pickle.load(f)
 
-        for key, val in params.items():
-            self.layers[key].load_params(val)
+        for layer, val in zip(self.layers, params):
+            layer.load_params(val)
+
     def parms_size(self):
         nbypes = 0
-        for k, v in self.layers.items():
-            for param_name, param_value in v.params.items():
-                print(f"{k} - {param_name}: {param_value.shape} {param_value.dtype}")
+        for layer in self.layers:
+            for param_name, param_value in layer.params.items():
+                print(f"{param_name}: {param_value.shape} {param_value.dtype}")
                 nbypes += param_value.size * param_value.itemsize
-        print(f"Total number of bytes: {nbypes}")
-
+        print(f"Total number of bytes: {nbypes}, {nbypes / (1024 * 1024):.2f} MB")
 
 class layer:
     """
