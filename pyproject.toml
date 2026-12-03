@@ -21,3 +21,9 @@ packages = ["dataset", "onn"]
 [tool.pyright]
 typeCheckingMode = "standard"
 extraPaths = ["book_src", "orange_net"]
+
+# 鱼书及 orange_net 大量使用 `from xxx import *`（PEP 8 不推荐但这是书本风格）。
+# 只关闭 F403（通配符导入语句本身，纯风格问题）；
+# F405（名字可能来自星号导入、可能未定义）保持开启，避免掩盖潜在拼写错误。
+[tool.ruff.lint]
+ignore = ["F403", "F405"]

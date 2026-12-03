@@ -1,12 +1,15 @@
 # %%
+import numpy as np
 from dataset.mnist import load_mnist
+from numpy.typing import DTypeLike
 from onn.layers import *
 from onn.optimizer import *
 from onn.trainer import Trainer
 
 
 class my_simple_cnn(Network):
-    def __init__(self):
+    def __init__(self, dtype: DTypeLike = np.float32):
+        super().__init__(dtype=dtype)
         self.layers = [
             Convolution(30, 5, 5, 1, 0, 1),
             batch_normalization(2),
@@ -15,9 +18,8 @@ class my_simple_cnn(Network):
             affine(100, 3),
             batch_normalization(4),
             relu(),
-            affine(10, 2)
+            affine(10, 2),
         ]
-        self.last_layer = softmax_with_loss()
 
         for layer in self.layers:
             layer.set_optimizer(Adam(lr=0.001))
@@ -32,7 +34,7 @@ x_test, t_test = x_test[:1000], t_test[:1000]
 
 max_epochs = 20
 
-network = my_simple_cnn()
+network = my_simple_cnn(dtype=np.float32)
 trainer = Trainer(
     network,
     x_train,
@@ -51,13 +53,9 @@ trainer.train()
 # 保存训练好的参数
 network.save_params(params_file)
 print(f"Parameters saved to {params_file}")
+network.parms_size()
+
 # %% load parameters
 network.load_params(params_file)
 network.parms_size()
 # %%
-nbypes = 0
-for k, v in enumerate(network.layers):
-    for param_name, param_value in v.params.items():
-        print(f"{k} - {param_name}: {param_value.shape} {param_value.dtype}")
-        nbypes += param_value.size * param_value.itemsize
-print(f"Total number of bytes: {nbypes}")

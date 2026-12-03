@@ -2,6 +2,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray
+from tqdm.auto import tqdm
 
 
 class Trainer:
@@ -21,10 +22,8 @@ class Trainer:
     ):
         self.network = network
         self.verbose = verbose
-        self.x_train = x_train
-        self.t_train = t_train
-        self.x_test = x_test
-        self.t_test = t_test
+        self.x_train, self.t_train = x_train, t_train
+        self.x_test, self.t_test = x_test, t_test
         self.epochs = epochs
         self.batch_size = mini_batch_size
         self.evaluate_sample_num_per_epoch = evaluate_sample_num_per_epoch
@@ -34,6 +33,7 @@ class Trainer:
         self.max_iter = int(epochs * self.iter_per_epoch)
         self.current_iter = 0
         self.current_epoch = 0
+        self.pbar = None
 
         self.train_loss_list = []
         self.train_acc_list = []
@@ -46,15 +46,16 @@ class Trainer:
 
         loss = self.network.gradient_backward(x_batch, t_batch)
         self.train_loss_list.append(loss)
-        if self.verbose:
-            print("train loss:" + str(loss))
+        if self.pbar is not None:
+            self.pbar.update(1)
+            self.pbar.set_postfix(epoch=self.current_epoch, loss=f"{loss:.4f}")
 
         if self.current_iter % self.iter_per_epoch == 0:
             self.current_epoch += 1
 
             x_train_sample, t_train_sample = self.x_train, self.t_train
             x_test_sample, t_test_sample = self.x_test, self.t_test
-            if not self.evaluate_sample_num_per_epoch is None:
+            if self.evaluate_sample_num_per_epoch is not None:
                 t = self.evaluate_sample_num_per_epoch
                 x_train_sample, t_train_sample = self.x_train[:t], self.t_train[:t]
                 x_test_sample, t_test_sample = self.x_test[:t], self.t_test[:t]
@@ -65,20 +66,21 @@ class Trainer:
             self.test_acc_list.append(test_acc)
 
             if self.verbose:
-                print(
-                    "=== epoch:"
-                    + str(self.current_epoch)
-                    + ", train acc:"
-                    + str(train_acc)
-                    + ", test acc:"
-                    + str(test_acc)
-                    + " ==="
+                tqdm.write(
+                    f"epoch {self.current_epoch}: "
+                    f"train acc {train_acc:.4f}, test acc {test_acc:.4f}"
                 )
         self.current_iter += 1
 
     def train(self):
-        for i in range(self.max_iter):
-            self.train_step()
+        self.pbar = tqdm(total=self.max_iter, desc="training") if self.verbose else None
+        try:
+            for _ in range(self.max_iter):
+                self.train_step()
+        finally:
+            if self.pbar is not None:
+                self.pbar.close()
+                self.pbar = None
 
         test_acc = self.network.accuracy(self.x_test, self.t_test)
 

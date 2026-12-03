@@ -31,17 +31,24 @@ def cross_entropy_error(y: NDArray, t: NDArray):
 
 class softmax_with_loss:
     def __init__(self):
-        self.out = np.empty(0, dtype=np.float32)
+        self.out = None
 
     def forward(self, input: NDArray, label: NDArray):
         self.input = input
         self.out = softmax(input)
-        self.label = label
+        self.label = (
+            np.asarray(label, dtype=input.dtype)
+            if label.size == input.size
+            else label
+        )
         # cross_entropy_error函数中会把label修改为非 one-hot 编码
-        self.loss = cross_entropy_error(self.out, label.copy())
+        self.loss = cross_entropy_error(self.out, self.label.copy())
         return self.loss
 
     def backward(self):
+        if self.out is None:
+            raise RuntimeError("forward must be called before backward")
+
         batch_size = self.input.shape[0]
         if self.label.size == self.out.size:  # 监督数据是one-hot-vector的情况
             dx = self.out - self.label
@@ -59,7 +66,9 @@ def im_to_col(input_data: NDArray, filter_h, filter_w, stride=1, pad=0):
     out_h = (H + 2 * pad - filter_h) // stride + 1
     out_w = (W + 2 * pad - filter_w) // stride + 1
 
-    res = np.zeros((N, out_h * out_w, filter_h * filter_w * C))
+    res = np.zeros(
+        (N, out_h * out_w, filter_h * filter_w * C), dtype=input_data.dtype
+    )
     for y in range(out_h):
         for x in range(out_w):
             iy, ix = y * stride, x * stride
@@ -91,7 +100,9 @@ def im2col(input_data, filter_h, filter_w, stride=1, pad=0) -> NDArray:
     out_w = (W + 2 * pad - filter_w) // stride + 1
 
     img = np.pad(input_data, [(0, 0), (0, 0), (pad, pad), (pad, pad)], "constant")
-    col = np.zeros((N, C, filter_h, filter_w, out_h, out_w))
+    col = np.zeros(
+        (N, C, filter_h, filter_w, out_h, out_w), dtype=input_data.dtype
+    )
 
     for y in range(filter_h):
         y_max = y + stride * out_h
@@ -126,7 +137,10 @@ def col2im(col, input_shape, filter_h, filter_w, stride=1, pad=0):
         0, 3, 4, 5, 1, 2
     )
 
-    img = np.zeros((N, C, H + 2 * pad + stride - 1, W + 2 * pad + stride - 1))
+    img = np.zeros(
+        (N, C, H + 2 * pad + stride - 1, W + 2 * pad + stride - 1),
+        dtype=col.dtype,
+    )
     for y in range(filter_h):
         y_max = y + stride * out_h
         for x in range(filter_w):

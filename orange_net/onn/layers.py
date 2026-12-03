@@ -1,19 +1,22 @@
 # %%
 import pickle
-from collections import OrderedDict
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import DTypeLike, NDArray
 
 from .util import *
 
 
 class Network:
-    def __init__(self):
+    def __init__(self, dtype: DTypeLike = np.float32):
+        self.dtype = np.dtype(dtype)
+        if self.dtype not in (np.dtype(np.float32), np.dtype(np.float64)):
+            raise ValueError("dtype must be np.float32 or np.float64")
         self.layers = []
         self.last_layer = softmax_with_loss()
 
     def predict(self, x):
+        x = np.asarray(x, dtype=self.dtype)
         for layer in self.layers:
             x = layer.forward(x)
         return x
@@ -80,15 +83,40 @@ class Network:
             params = pickle.load(f)
 
         for layer, val in zip(self.layers, params):
-            layer.load_params(val)
+            layer.load_params(
+                {key: np.asarray(value, dtype=self.dtype) for key, value in val.items()}
+            )
 
     def parms_size(self):
         nbypes = 0
-        for layer in self.layers:
+        rows = []
+        for layer_idx, layer in enumerate(self.layers):
             for param_name, param_value in layer.params.items():
-                print(f"{param_name}: {param_value.shape} {param_value.dtype}")
+                rows.append(
+                    (
+                        str(layer_idx),
+                        param_name,
+                        str(param_value.shape),
+                        str(param_value.dtype),
+                    )
+                )
                 nbypes += param_value.size * param_value.itemsize
-        print(f"Total number of bytes: {nbypes}, {nbypes / (1024 * 1024):.2f} MB")
+
+        headers = ("Layer", "Parameter", "Shape", "Dtype")
+        widths = [
+            max(len(headers[i]), max(len(row[i]) for row in rows))
+            for i in range(len(headers))
+        ]
+
+        def format_row(row):
+            return "  ".join(f"{cell:<{width}}" for cell, width in zip(row, widths))
+
+        print(format_row(headers))
+        print("-" * len(format_row(headers)))
+        for row in rows:
+            print(format_row(row))
+        print(f"\nTotal number of bytes: {nbypes:,} ({nbypes / 1024**2:.2f} MiB)")
+
 
 class layer:
     """
@@ -156,8 +184,8 @@ class affine(layer):
     def parameter_init(self, input: NDArray):
         input_dim, output_dim = input.shape[1], self.neurons
         scale = np.sqrt(2.0 / input_dim)  # He initialization
-        self.w = (np.random.randn(input_dim, output_dim) * scale).astype(np.float32)
-        self.b = np.zeros(output_dim, dtype=np.float32)
+        self.w = (np.random.randn(input_dim, output_dim) * scale).astype(input.dtype)
+        self.b = np.zeros(output_dim, dtype=input.dtype)
         self.params = {self.prefix + "w": self.w, self.prefix + "b": self.b}
 
     def out_shape(self, input_shape: tuple):
@@ -212,11 +240,11 @@ class batch_normalization(layer):
 
     def parameter_init(self, input):
         input_dim = input.shape[1]
-        self.gamma = np.ones(input_dim, dtype=np.float32)
-        self.beta = np.zeros(input_dim, dtype=np.float32)
+        self.gamma = np.ones(input_dim, dtype=input.dtype)
+        self.beta = np.zeros(input_dim, dtype=input.dtype)
         # 测试时使用的平均值和方差
-        self.running_mean = np.zeros(input_dim, dtype=np.float32)
-        self.running_var = np.ones(input_dim, dtype=np.float32)
+        self.running_mean = np.zeros(input_dim, dtype=input.dtype)
+        self.running_var = np.ones(input_dim, dtype=input.dtype)
 
         self.params = {
             self.prefix + "gamma": self.gamma,
@@ -280,8 +308,8 @@ class batch_normalization(layer):
         self.grads = {
             self.prefix + "gamma": self.dgamma,
             self.prefix + "beta": self.dbeta,
-            self.prefix + "mean": np.zeros_like(self.running_mean, dtype=np.float32),
-            self.prefix + "var": np.zeros_like(self.running_var, dtype=np.float32),
+            self.prefix + "mean": np.zeros_like(self.running_mean),
+            self.prefix + "var": np.zeros_like(self.running_var),
         }
 
         return dx.reshape(*origin_shape)
@@ -301,8 +329,8 @@ class Convolution(layer):
         c = input.shape[1]  # n,c,h,w
         fn, fh, fw = self.filter_profile
         scale = np.sqrt(2.0 / (c * fh * fw))  # He initialization
-        self.W = (np.random.randn(fn, c, fh, fw) * scale).astype(np.float32)
-        self.b = np.zeros(fn, dtype=np.float32)
+        self.W = (np.random.randn(fn, c, fh, fw) * scale).astype(input.dtype)
+        self.b = np.zeros(fn, dtype=input.dtype)
 
         self.params = {self.prefix + "W": self.W, self.prefix + "b": self.b}
 
@@ -385,7 +413,7 @@ class Pooling(layer):
         dout = dout.transpose(0, 2, 3, 1)
 
         pool_size = self.pool_h * self.pool_w
-        dmax = np.zeros((dout.size, pool_size))
+        dmax = np.zeros((dout.size, pool_size), dtype=dout.dtype)
         dmax[np.arange(self.arg_max.size), self.arg_max.flatten()] = dout.flatten()
         dmax = dmax.reshape(dout.shape + (pool_size,))
 
