@@ -1,11 +1,8 @@
 # %%
-import numpy as np
-from collections import OrderedDict
+from dataset.mnist import load_mnist
 from onn.layers import *
 from onn.optimizer import *
 from onn.trainer import Trainer
-from dataset.mnist import load_mnist
-
 
 # 读入数据
 (x_train, t_train), (x_test, t_test) = load_mnist(normalize=True, one_hot_label=True)
