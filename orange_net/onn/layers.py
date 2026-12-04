@@ -1,4 +1,6 @@
 # %%
+from __future__ import annotations
+
 import pickle
 
 import numpy as np
@@ -79,13 +81,28 @@ class Network:
             pickle.dump(params, f)
 
     def load_params(self, file_name="params.pkl"):
-        with open(file_name, "rb") as f:
-            params = pickle.load(f)
+        try:
+            with open(file_name, "rb") as f:
+                params = pickle.load(f)
 
-        for layer, val in zip(self.layers, params):
-            layer.load_params(
-                {key: np.asarray(value, dtype=self.dtype) for key, value in val.items()}
+            for layer, val in zip(self.layers, params):
+                layer.load_params(
+                    {
+                        key: np.asarray(value, dtype=self.dtype)
+                        for key, value in val.items()
+                    }
+                )
+        except (FileNotFoundError, OSError) as e:
+            print(
+                f"Failed to open parameters file {file_name}: {type(e).__name__}: {e}"
             )
+            return False
+        except (KeyError, ValueError) as e:
+            print(f"Failed to load params: {type(e).__name__}: {e}")
+            for layer in self.layers:
+                layer.params = {}
+            return False
+        return True
 
     def params_size(self):
         nbypes = 0
@@ -196,6 +213,14 @@ class affine(layer):
         self.params = params
         self.w = self.params[self.prefix + "w"]
         self.b = self.params[self.prefix + "b"]
+        # shape check
+        shapes = {
+            "param_w": self.w.shape[1],
+            "param_b": self.b.shape[0],
+            "network_defined_neurons": self.neurons,
+        }
+        if len(set(shapes.values())) != 1:
+            raise ValueError(f"Shape mismatch: {shapes}")
 
     def forward(self, input: NDArray):
         self.input_shape = input.shape
@@ -253,12 +278,21 @@ class batch_normalization(layer):
             self.prefix + "var": self.running_var,
         }
 
-    def load_params(self, params):
+    def load_params(self, params: dict[str, NDArray]):
         self.params = params
         self.gamma = self.params[self.prefix + "gamma"]
         self.beta = self.params[self.prefix + "beta"]
         self.running_mean = self.params[self.prefix + "mean"]
         self.running_var = self.params[self.prefix + "var"]
+        # parameter check
+        shapes = {
+            "gamma": self.gamma.shape[0],
+            "beta": self.beta.shape[0],
+            "running_mean": self.running_mean.shape[0],
+            "running_var": self.running_var.shape[0],
+        }
+        if len(set(shapes.values())) != 1:
+            raise ValueError(f"Shape mismatch: {shapes}")
 
     def forward(self, input: NDArray, train_flg=True):
         self.input_shape = input.shape
@@ -334,10 +368,17 @@ class Convolution(layer):
 
         self.params = {self.prefix + "W": self.W, self.prefix + "b": self.b}
 
-    def load_params(self, params):
+    def load_params(self, params: dict[str, NDArray]):
         self.params = params
         self.W = self.params[self.prefix + "W"]
         self.b = self.params[self.prefix + "b"]
+        # parameters shape check
+        fn, _c, fh, fw = self.W.shape
+        if self.b.shape[0] != fn or (fn, fh, fw) != self.filter_profile:
+            raise ValueError(
+                f"Shape mismatch: b={self.b.shape[0]} (expected {fn}), "
+                f"W={self.W.shape} (expected filter profile {self.filter_profile})"
+            )
 
     def forward(self, input: NDArray):
         FN, FH, FW = self.filter_profile
