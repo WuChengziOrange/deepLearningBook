@@ -88,7 +88,9 @@ class Network:
             for layer, val in zip(self.layers, params):
                 layer.load_params(
                     {
-                        key: np.asarray(value, dtype=self.dtype)
+                        key: value
+                        if value.dtype.kind == "V"
+                        else np.asarray(value, dtype=self.dtype)
                         for key, value in val.items()
                     }
                 )
@@ -115,11 +117,12 @@ class Network:
                         param_name,
                         str(param_value.shape),
                         str(param_value.dtype),
+                        str(layer.img_outshape()),
                     )
                 )
                 nbypes += param_value.size * param_value.itemsize
 
-        headers = ("Layer", "Parameter", "Shape", "Dtype")
+        headers = ("Layer", "Parameter", "Shape", "Dtype", "Out size")
         widths = [
             max(len(headers[i]), max(len(row[i]) for row in rows))
             for i in range(len(headers))
@@ -132,6 +135,9 @@ class Network:
         print("-" * len(format_row(headers)))
         for row in rows:
             print(format_row(row))
+            if "MaxPooling" in row:
+                # Print an empty line after MaxPooling layer for better readability
+                print()
         print(f"\nTotal number of bytes: {nbypes:,} ({nbypes / 1024**2:.2f} MiB)")
 
 
@@ -148,6 +154,7 @@ class layer:
         self.optimizer = None
         self.params = {}
         self.grads = {}
+        self.outshape = None
 
     def forward(self, input: NDArray):
         raise NotImplementedError
@@ -160,10 +167,15 @@ class layer:
             self.optimizer.update(self.params, self.grads)
 
     def load_params(self, params):
-        pass
+        self.params = params
 
     def set_optimizer(self, optimizer):
         self.optimizer = optimizer
+
+    def img_outshape(self):
+        if self.outshape:
+            return self.outshape[1:]
+        return "None"
 
 
 class relu(layer):
@@ -172,10 +184,12 @@ class relu(layer):
         self.mask = None
 
     def forward(self, input: NDArray):
+        if self.params == {}:
+            self.params = {"Relu": np.array([], dtype=np.float32)}
         self.mask = input <= 0
         output = input
         output[self.mask] = 0
-
+        self.outshape = output.shape
         return output
 
     def backward(self, dout: NDArray):
@@ -189,10 +203,10 @@ class relu(layer):
 
 
 class affine(layer):
-    def __init__(self, neurons: int, layer_idx: int):
+    def __init__(self, neurons: int, layer_idx: int | str = ""):
         """
         neurons: the number of neurons in this layer
-        layer_idx: int, index of the affine layer
+        layer_idx: int|str, index of the affine layer
         """
         super().__init__()
         self.neurons = neurons
@@ -205,11 +219,7 @@ class affine(layer):
         self.b = np.zeros(output_dim, dtype=input.dtype)
         self.params = {self.prefix + "w": self.w, self.prefix + "b": self.b}
 
-    def out_shape(self, input_shape: tuple):
-        out_num = self.w.shape[1]
-        return (out_num,)
-
-    def load_params(self, params):
+    def load_params(self, params: dict[str, NDArray]):
         self.params = params
         self.w = self.params[self.prefix + "w"]
         self.b = self.params[self.prefix + "b"]
@@ -236,7 +246,9 @@ class affine(layer):
         if self.params == {}:
             # fill params here
             self.parameter_init(input)
-        return input @ self.w + self.b
+        out = input @ self.w + self.b
+        self.outshape = out.shape
+        return out
 
     def backward(self, dout: NDArray):
         self.dw = self.input.T @ dout
@@ -252,7 +264,7 @@ class affine(layer):
 
 
 class batch_normalization(layer):
-    def __init__(self, layer_idx: int, momentum=0.9):
+    def __init__(self, momentum=0.9, layer_idx: int | str = ""):
         super().__init__()
         self.prefix = f"BN{layer_idx}_"
         self.momentum = momentum
@@ -322,7 +334,9 @@ class batch_normalization(layer):
         self.std = std
         self.input_hat = (input - mean) / std
         out = self.gamma * self.input_hat + self.beta
-        return out.reshape(*self.input_shape)
+        out = out.reshape(*self.input_shape)
+        self.outshape = out.shape
+        return out
 
     def backward(self, dout: NDArray):
         origin_shape = dout.shape
@@ -351,15 +365,21 @@ class batch_normalization(layer):
 
 class Convolution(layer):
     def __init__(
-        self, fn: int, fh: int, fw: int, stride: int, pad: int, layer_idx: int
+        self,
+        fn: int,
+        fh: int,
+        fw: int | None = None,
+        stride: int = 1,
+        pad: int = 0,
+        layer_idx: int | str = "",
     ):
         super().__init__()
-        self.filter_profile = fn, fh, fw
+        self.filter_profile = fn, fh, fw or fh
         self.stride, self.pad = stride, pad
 
         self.prefix = f"Conv{layer_idx}_"
 
-    def parameter_init(self, input):
+    def parameter_init(self, input: NDArray):
         c = input.shape[1]  # n,c,h,w
         fn, fh, fw = self.filter_profile
         scale = np.sqrt(2.0 / (c * fh * fw))  # He initialization
@@ -397,7 +417,7 @@ class Convolution(layer):
         self.input = input
         self.col = col
         self.col_W = col_W
-
+        self.outshape = out.shape
         return out
 
     def backward(self, dout: NDArray):
@@ -417,23 +437,25 @@ class Convolution(layer):
 
 
 class Pooling(layer):
-    def __init__(self, fh: int, fw: int, stride: int, pad: int):
-        """
-        layer_idx: int, index of the pooling layer
-        """
+    def __init__(
+        self,
+        fh: int = 2,
+        fw: int | None = None,
+        stride: int | None = None,
+        pad: int = 0,
+    ):
         super().__init__()
-        self.pool_h, self.pool_w, self.stride, self.pad = fh, fw, stride, pad
-
-    def _params_rebinding(self, pool_h, pool_w, stride=1, pad=0):
-        self.pool_h = pool_h
-        self.pool_w = pool_w
-        self.stride = stride
-        self.pad = pad
-
-        # self.input = None
-        # self.arg_max = None
+        fw = fw or fh
+        stride = stride or fh
+        self.pool_h, self.pool_w, self.stride, self.pad = (fh, fw, stride, pad)
 
     def forward(self, input: NDArray):
+        if self.params == {}:
+            self.params = {
+                "MaxPooling": np.empty(
+                    (self.pool_h, self.pool_w), dtype=np.dtype((np.void, 0))
+                )
+            }
         N, C, H, W = input.shape
         out_h = int(1 + (H - self.pool_h) / self.stride)
         out_w = int(1 + (W - self.pool_w) / self.stride)
@@ -447,7 +469,7 @@ class Pooling(layer):
 
         self.input = input
         self.arg_max = arg_max
-
+        self.outshape = out.shape
         return out
 
     def backward(self, dout: NDArray):

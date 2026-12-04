@@ -22,11 +22,6 @@ packages = ["dataset", "onn"]
 typeCheckingMode = "standard"
 extraPaths = ["book_src", "orange_net"]
 
-# VSCode 的 #%% 交互窗口会生成虚拟文档 /Interactive-1.interactive，
-# 旧版 Ruff 原生服务器会尝试处理它并报错；显式排除这类虚拟文件。
-[tool.ruff]
-extend-exclude = ["*.interactive", "**/*.interactive"]
-
 # 鱼书及 orange_net 大量使用 `from xxx import *`（PEP 8 不推荐但这是书本风格）。
 # F403/F405 都关闭：F403 是纯风格规则，F405 在星号导入下会逐名报“可能未定义”，
 # 无法区分真拼写错误；当前选择让编辑器保持安静。

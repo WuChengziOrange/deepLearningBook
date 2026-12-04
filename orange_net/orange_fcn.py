@@ -20,7 +20,7 @@ class orange_fcn(Network):
             layer.set_optimizer(Adam(lr=0.001))
 
 
-network = orange_fcn([50], 10)
+network = orange_fcn([30], 10)
 params_name = "orange_fcn_model.pkl"
 trainer = Trainer(network, x_train, t_train, x_test, t_test, epochs=10)
 

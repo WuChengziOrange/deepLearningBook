@@ -11,14 +11,22 @@ class my_simple_cnn(Network):
     def __init__(self, dtype: DTypeLike = np.float32):
         super().__init__(dtype=dtype)
         self.layers = [
-            Convolution(30, 5, 5, 1, 0, 1),
-            batch_normalization(2),
+            Convolution(30, 5),
+            # batch_normalization(),
             relu(),
-            Pooling(2, 2, 2, 0),
-            affine(100, 3),
-            batch_normalization(4),
+            Pooling(),
+            Convolution(20, 3),
+            # batch_normalization(),
             relu(),
-            affine(10, 2),
+            Pooling(),
+            # Convolution(10, 5),
+            # batch_normalization(),
+            # relu(),
+            # Pooling(),
+            # affine(30),
+            # batch_normalization(),
+            # relu(),
+            affine(10),
         ]
 
         for layer in self.layers:
@@ -29,10 +37,10 @@ class my_simple_cnn(Network):
 (x_train, t_train), (x_test, t_test) = load_mnist(flatten=False)
 
 # 处理花费时间较长的情况下减少数据
-x_train, t_train = x_train[:5000], t_train[:5000]
+# x_train, t_train = x_train[:5000], t_train[:5000]
 # x_test, t_test = x_test[:1000], t_test[:1000]
 
-max_epochs = 20
+max_epochs = 10
 
 network = my_simple_cnn(dtype=np.float32)
 trainer = Trainer(

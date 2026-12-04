@@ -13,7 +13,7 @@
             "source.organizeImports.ruff": "explicit"
         }
     },
-    // 用扩展自带的 Ruff（0.17.6），避免环境里旧版 Ruff 处理 Interactive-1.interactive 时报错
+    // 用扩展自带的 Ruff（0.17.6），避免环境里旧版 Ruff 行为不一致
     "ruff.importStrategy": "useBundled",
     // 关闭交互式窗口内自动格式化
     "editor.formatOnSaveMode": "file"
